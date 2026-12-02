@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Философия религии — Совет и Софисты (Мафия)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-grid"></div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Modal dialog -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Заголовок</h3>
+        <button id="modal-close" class="btn-icon" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 1: LANDING / JOIN ==================== -->
+  <main id="view-join" class="view">
+    <div class="join-shell">
+      <div class="brand-crest">
+        <div class="crest-emblem">🏛️</div>
+        <div class="crest-badge">Интерактивная философская мафия</div>
+        <h1 class="display-title">Философия религии</h1>
+        <p class="subtitle">«Совет Мыслителей и Тайные Софисты» — 13 тем курса</p>
+      </div>
+
+      <div class="glass-card join-card">
+        <div class="card-tabs">
+          <button id="tab-student-btn" class="tab-btn active" type="button">🎓 Вход для студента</button>
+          <button id="tab-admin-btn" class="tab-btn" type="button">🛡️ Панель преподавателя</button>
+        </div>
+
+        <!-- Student Join Form -->
+        <form id="form-student-join" class="form-stack">
+          <div class="field">
+            <label for="inp-room">Код комнаты (из ссылки преподавателя)</label>
+            <input id="inp-room" type="text" placeholder="Например: A7K9P2" maxlength="10" autocomplete="off" required />
+          </div>
+          <div class="field">
+            <label for="inp-name">Фамилия и Имя (ФИО)</label>
+            <input id="inp-name" type="text" placeholder="Например: Алиев Данияр" maxlength="60" required />
+          </div>
+          <div class="field">
+            <label for="inp-group">Учебная группа</label>
+            <input id="inp-group" type="text" placeholder="Например: ФР-201" maxlength="30" required />
+          </div>
+
+          <div class="anticheat-notice">
+            <span class="ac-icon">🛡️</span>
+            <div>
+              <strong>Включена система античита:</strong> переключение вкладок, сворачивание браузера и копирование вопросов фиксируются с точным временем и ведут к <strong>аннулированию баллов</strong>.
+            </div>
+          </div>
+
+          <div id="join-error" class="error-box hidden"></div>
+          <button type="submit" class="btn btn-gold btn-lg w-full">Войти в Совет →</button>
+        </form>
+
+        <!-- Admin Auth Form -->
+        <form id="form-admin-auth" class="form-stack hidden">
+          <div class="field">
+            <label for="inp-pin">PIN-код преподавателя (по умолчанию: 2026)</label>
+            <input id="inp-pin" type="password" placeholder="Введите PIN-код" autocomplete="off" required />
+          </div>
+          <div id="admin-auth-error" class="error-box hidden"></div>
+          <button type="submit" class="btn btn-crimson btn-lg w-full">Открыть панель администратора</button>
+        </form>
+      </div>
+
+      <div class="topics-preview">
+        <div class="topics-preview-title">Программа курса (13 тем):</div>
+        <div id="landing-topics-pills" class="pill-cloud"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== VIEW 2: STUDENT GAME ==================== -->
+  <section id="view-student" class="view hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-mini">🏛️ Совет</span>
+        <span id="st-phase-badge" class="badge badge-gold">Лобби</span>
+        <span id="st-round-badge" class="badge badge-muted hidden">Раунд 1</span>
+      </div>
+      <div class="topbar-center">
+        <div id="st-timer-box" class="timer-pill hidden">
+          <span class="timer-dot"></span>
+          <span id="st-timer-text">00:45</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="st-ac-shield" class="badge badge-emerald" title="Античит активен">🛡️ Античит</span>
+        <span id="st-score-pill" class="score-pill">0 б.</span>
+        <button id="btn-fullscreen" class="btn-icon" title="Полноэкранный режим">⛶</button>
+      </div>
+    </header>
+
+    <!-- Announcement banner -->
+    <div id="st-announcement" class="banner-announcement hidden"></div>
+
+    <!-- Annulment warning banner -->
+    <div id="st-annul-banner" class="banner-danger hidden"></div>
+
+    <!-- Main student stage -->
+    <div class="student-container">
+      <!-- Identity strip -->
+      <div class="student-strip">
+        <div>
+          <strong id="st-my-name">—</strong>
+          <span id="st-my-group" class="muted"></span>
+        </div>
+        <div class="strip-right">
+          <span id="st-my-alive" class="badge badge-emerald">В игре</span>
+          <button id="btn-toggle-role-peek" class="btn btn-sm btn-ghost hidden">👁️ Моя роль</button>
+        </div>
+      </div>
+
+      <!-- Secret Role Peek Card (collapsible) -->
+      <div id="st-role-peek" class="role-mini-card hidden"></div>
+
+      <!-- Dynamic phase content -->
+      <div id="st-stage" class="stage-area"></div>
+
+      <!-- Day Chat & Roster Drawer -->
+      <div class="student-bottom-grid">
+        <div class="glass-card compact-card">
+          <div class="card-head">
+            <h3>👥 Участники Совета (<span id="st-players-count">0</span>)</h3>
+          </div>
+          <div id="st-players-list" class="players-grid"></div>
+        </div>
+
+        <div id="st-chat-card" class="glass-card compact-card">
+          <div class="card-head">
+            <h3>💬 Диспут Совета</h3>
+          </div>
+          <div id="st-chat-messages" class="chat-box"></div>
+          <form id="form-day-chat" class="chat-form">
+            <input id="inp-day-chat" type="text" placeholder="Выскажите аргумент..." maxlength="280" autocomplete="off" />
+            <button type="submit" class="btn btn-gold btn-sm">➤</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: ADMIN PANEL ==================== -->
+  <section id="view-admin" class="view hidden">
+    <header class="topbar admin-topbar">
+      <div class="topbar-left">
+        <span class="brand-mini">🛡️ Панель администратора</span>
+        <span id="adm-phase-badge" class="badge badge-gold">Лобби</span>
+        <span id="adm-round-badge" class="badge badge-muted">Раунд 0</span>
+      </div>
+      <div class="topbar-center">
+        <div id="adm-timer-box" class="timer-pill">
+          <span class="timer-dot"></span>
+          <span id="adm-timer-text">--:--</span>
+        </div>
+        <button id="btn-adm-pause" class="btn btn-sm btn-ghost" title="Пауза / Продолжить таймер">⏸️</button>
+        <button id="btn-adm-plus30" class="btn btn-sm btn-ghost" title="Добавить 30 секунд">+30с</button>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-adm-projector" class="btn btn-sm btn-ghost" title="Скрыть секретные роли игроков (для проектора)">🙈 Скрыть роли</button>
+        <a id="btn-adm-csv" href="#" class="btn btn-sm btn-emerald">📥 Excel CSV</a>
+        <button id="btn-adm-logout" class="btn btn-sm btn-ghost">Выйти</button>
+      </div>
+    </header>
+
+    <div class="admin-layout">
+      <!-- Primary Control Bar -->
+      <div class="glass-card control-bar">
+        <div class="control-group">
+          <button id="btn-adm-start" class="btn btn-gold">🚀 Начать игру</button>
+          <button id="btn-adm-next" class="btn btn-emerald hidden">▶ Следующая фаза</button>
+          <button id="btn-adm-reset" class="btn btn-ghost">🔄 В лобби</button>
+        </div>
+
+        <div class="control-group">
+          <span class="muted small">Быстрый переход:</span>
+          <button class="btn btn-xs btn-ghost js-jump" data-phase="trial">⚖️ Испытание</button>
+          <button class="btn btn-xs btn-ghost js-jump" data-phase="night">🌙 Ночь</button>
+          <button class="btn btn-xs btn-ghost js-jump" data-phase="day_vote">☀️ Голосование</button>
+          <button class="btn btn-xs btn-crimson-outline js-jump" data-phase="finished">🏁 Завершить</button>
+        </div>
+
+        <form id="form-adm-announce" class="announce-form">
+          <input id="inp-adm-announce" type="text" placeholder="Объявление всем студентам..." maxlength="260" />
+          <button type="submit" class="btn btn-sm btn-gold">📢 Отправить</button>
+        </form>
+      </div>
+
+      <!-- Admin Navigation Tabs -->
+      <div class="admin-nav">
+        <button class="admin-tab active" data-tab="overview">🎮 Управление и Студенты <span id="nav-count-players" class="pill-mini">0</span></button>
+        <button class="admin-tab" data-tab="anticheat">🚨 Журнал Античита <span id="nav-count-ac" class="pill-mini badge-crimson">0</span></button>
+        <button class="admin-tab" data-tab="topics">📚 13 тем и Вопросы <span id="nav-count-q" class="pill-mini">52</span></button>
+        <button class="admin-tab" data-tab="settings">⚙️ Настройки игры и Античита</button>
+      </div>
+
+      <!-- TAB 1: OVERVIEW & PLAYERS -->
+      <div id="admin-tab-overview" class="admin-tab-panel">
+        <div class="admin-top-grid">
+          <!-- Invite & QR Card -->
+          <div class="glass-card invite-card">
+            <div class="card-head">
+              <h3>🔗 Ссылка для входа студентов</h3>
+              <button id="btn-adm-newcode" class="btn btn-xs btn-ghost" title="Сменить код комнаты">🎲 Новый код</button>
+            </div>
+            <div class="invite-body">
+              <div id="adm-qr-box" class="qr-box"></div>
+              <div class="invite-info">
+                <div class="room-code-display">
+                  Код комнаты: <strong id="adm-room-code">------</strong>
+                </div>
+                <div class="link-row">
+                  <input id="adm-share-link" type="text" readonly />
+                  <button id="btn-copy-link" class="btn btn-sm btn-gold">📋 Копировать</button>
+                </div>
+                <div id="adm-lan-hint" class="muted small"></div>
+                <div class="link-mode-btns">
+                  <button id="btn-link-origin" class="btn btn-xs btn-ghost active">Текущий адрес</button>
+                  <button id="btn-link-lan" class="btn btn-xs btn-ghost">Локальный Wi-Fi (LAN)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Phase Monitor -->
+          <div class="glass-card monitor-card">
+            <div class="card-head">
+              <h3>📡 Текущий этап</h3>
+              <span id="adm-monitor-sub" class="muted small"></span>
+            </div>
+            <div id="adm-phase-monitor" class="monitor-body"></div>
+          </div>
+        </div>
+
+        <!-- Players Management Table -->
+        <div class="glass-card">
+          <div class="card-head">
+            <h3>👥 Участники (<span id="adm-players-total">0</span>) — Мониторинг и Античит в реальном времени</h3>
+            <div class="head-actions">
+              <span id="adm-away-alert-pill" class="badge badge-crimson hidden">🚨 Есть вышедшие из приложения!</span>
+              <button id="btn-adm-clearbans" class="btn btn-xs btn-ghost hidden">Снять баны (<span id="adm-banned-count">0</span>)</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Студент / Группа</th>
+                  <th>Роль</th>
+                  <th>Статус / Присутствие</th>
+                  <th>Баллы / Ответы</th>
+                  <th>Античит (выходы)</th>
+                  <th>Управление</th>
+                </tr>
+              </thead>
+              <tbody id="adm-players-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Live Chats Monitor -->
+        <div class="admin-chat-grid">
+          <div class="glass-card compact-card">
+            <div class="card-head"><h3>💬 Общий чат Совета</h3></div>
+            <div id="adm-day-chat" class="chat-box"></div>
+          </div>
+          <div class="glass-card compact-card">
+            <div class="card-head"><h3>🎭 Тайный чат Софистов (только админу)</h3></div>
+            <div id="adm-mafia-chat" class="chat-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ANTI-CHEAT FEED -->
+      <div id="admin-tab-anticheat" class="admin-tab-panel hidden">
+        <div class="glass-card">
+          <div class="card-head">
+            <h3>🚨 Хронология нарушений античита (точное серверное время)</h3>
+            <label class="toggle-inline">
+              <input id="chk-ac-sound" type="checkbox" checked />
+              <span>🔔 Звуковой сигнал при выходе студента</span>
+            </label>
+          </div>
+          <p class="muted small mb-12">
+            Фиксируется каждый выход студента из вкладки/приложения (время ухода, время возврата, длительность отсутствия), попытки копирования текста и открытия консоли разработчика.
+          </p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Студент</th>
+                  <th>Событие</th>
+                  <th>Фаза</th>
+                  <th>Время выхода</th>
+                  <th>Время возврата</th>
+                  <th>Отсутствовал</th>
+                  <th>Санкция</th>
+                </tr>
+              </thead>
+              <tbody id="adm-ac-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TOPICS & QUESTIONS -->
+      <div id="admin-tab-topics" class="admin-tab-panel hidden">
+        <div class="admin-topics-grid">
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>📚 13 тем «Философия религии»</h3>
+              <div class="head-actions">
+                <button id="btn-topics-all" class="btn btn-xs btn-ghost">Выбрать все</button>
+                <button id="btn-topics-none" class="btn btn-xs btn-ghost">Снять все</button>
+              </div>
+            </div>
+            <p class="muted small mb-12">Отметьте темы для случайного выбора, либо нажмите «Следующий» чтобы задать конкретную тему в следующем испытании.</p>
+            <div id="adm-topics-list" class="topics-checklist"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head">
+              <h3>➕ Добавить свой вопрос</h3>
+            </div>
+            <form id="form-add-question" class="form-stack">
+              <div class="field">
+                <label>Тема (1–13)</label>
+                <select id="q-topic-select"></select>
+              </div>
+              <div class="field">
+                <label>Текст вопроса</label>
+                <textarea id="q-text" rows="2" placeholder="Введите философский вопрос..." required></textarea>
+              </div>
+              <div class="field">
+                <label>Вариант A (правильный по умолчанию или выберите ниже)</label>
+                <input id="q-opt-0" type="text" placeholder="Вариант ответа 1" required />
+              </div>
+              <div class="field">
+                <label>Вариант B</label>
+                <input id="q-opt-1" type="text" placeholder="Вариант ответа 2" required />
+              </div>
+              <div class="field">
+                <label>Вариант C</label>
+                <input id="q-opt-2" type="text" placeholder="Вариант ответа 3" required />
+              </div>
+              <div class="field">
+                <label>Вариант D</label>
+                <input id="q-opt-3" type="text" placeholder="Вариант ответа 4" required />
+              </div>
+              <div class="field">
+                <label>Правильный вариант</label>
+                <select id="q-correct">
+                  <option value="0">Вариант A</option>
+                  <option value="1">Вариант B</option>
+                  <option value="2">Вариант C</option>
+                  <option value="3">Вариант D</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Пояснение (показывается после ответа)</label>
+                <input id="q-explanation" type="text" placeholder="Краткий комментарий преподавателя..." />
+              </div>
+              <button type="submit" class="btn btn-gold">💾 Сохранить вопрос в банк</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="glass-card mt-16">
+          <div class="card-head">
+            <h3>🗂️ Банк вопросов</h3>
+            <select id="q-filter-topic" class="select-inline"></select>
+          </div>
+          <div id="adm-questions-list" class="questions-browser"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: SETTINGS -->
+      <div id="admin-tab-settings" class="admin-tab-panel hidden">
+        <form id="form-adm-settings" class="settings-grid">
+          <div class="glass-card">
+            <div class="card-head"><h3>🛡️ Правила Античита</h3></div>
+            <div class="form-stack">
+              <div class="field">
+                <label>Режим реакции античита</label>
+                <select id="set-ac-mode">
+                  <option value="strict">Строгий (авто-аннулирование по порогу времени или числу выходов)</option>
+                  <option value="instant">Мгновенный (любой выход из приложения сразу аннулирует баллы)</option>
+                  <option value="warn_only">Только фиксация (лог и предупреждение админу, без авто-обнуления)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Что аннулировать при нарушении</label>
+                <select id="set-annul-scope">
+                  <option value="total">Все накопленные баллы студента (сброс в 0)</option>
+                  <option value="round">Только баллы текущего раунда / испытания</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Допустимое время вне приложения (сек)</label>
+                  <input id="set-away-threshold" type="number" min="1" max="60" value="3" />
+                </div>
+                <div class="field">
+                  <label>Лимит выходов до авто-аннулирования</label>
+                  <input id="set-max-exits" type="number" min="1" max="10" value="2" />
+                </div>
+              </div>
+              <label class="toggle-inline">
+                <input id="set-fullscreen-prompt" type="checkbox" checked />
+                <span>Предлагать студентам полноэкранный режим</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-head"><h3>🎭 Настройки Мафии и таймеров</h3></div>
+            <div class="form-stack">
+              <div class="field">
+                <label>Количество Софистов (Мафии) — 0 = автоматически</label>
+                <input id="set-mafia-count" type="number" min="0" max="10" value="0" />
+              </div>
+              <div class="field-row">
+                <label class="toggle-inline">
+                  <input id="set-detective" type="checkbox" checked />
+                  <span>🔮 Мудрец (Комиссар)</span>
+                </label>
+                <label class="toggle-inline">
+                  <input id="set-doctor" type="checkbox" checked />
+                  <span>🛡️ Хранитель (Доктор)</span>
+                </label>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Испытание (сек)</label>
+                  <input id="set-trial-dur" type="number" min="15" max="180" value="45" />
+                </div>
+                <div class="field">
+                  <label>Ночь (сек)</label>
+                  <input id="set-night-dur" type="number" min="15" max="180" value="40" />
+                </div>
+                <div class="field">
+                  <label>Дневной диспут (сек)</label>
+                  <input id="set-day-dur" type="number" min="20" max="300" value="75" />
+                </div>
+              </div>
+              <label class="toggle-inline">
+                <input id="set-dead-quiz" type="checkbox" checked />
+                <span>Выбывшие студенты продолжают отвечать на вопросы (для оценки)</span>
+              </label>
+              <label class="toggle-inline">
+                <input id="set-day-chat" type="checkbox" checked />
+                <span>Включить текстовый чат дневного диспута</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-footer">
+            <button type="submit" class="btn btn-gold btn-lg">💾 Применить настройки</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <script src="/static/qr.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
