@@ -11,6 +11,8 @@ import os
 import queue
 import socket
 import sys
+import threading
+import time
 import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,7 +24,39 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 engine = GameEngine()
-ADMIN_TOKENS = set()
+
+# Эксклюзивная сессия одного администратора + защита от подбора PIN
+ADMIN_LOCK = threading.RLock()
+ACTIVE_ADMIN = {
+    "token": None,
+    "last_seen": 0.0,
+    "sse_count": 0,
+}
+ADMIN_IDLE_TIMEOUT = 60.0  # Если админ закрыл вкладку > 60с назад, можно войти с другого устройства
+LOGIN_ATTEMPTS = {}  # ip -> [timestamps]
+
+
+def _is_admin_slot_busy():
+    """Возвращает True, если сейчас активна сессия администратора."""
+    if not ACTIVE_ADMIN["token"]:
+        return False
+    if ACTIVE_ADMIN["sse_count"] > 0:
+        return True
+    return (time.time() - ACTIVE_ADMIN["last_seen"]) < ADMIN_IDLE_TIMEOUT
+
+
+def _check_rate_limit(ip):
+    now = time.time()
+    hist = [t for t in LOGIN_ATTEMPTS.get(ip, []) if now - t < 300]
+    LOGIN_ATTEMPTS[ip] = hist
+    return len(hist) < 5
+
+
+def _record_failed_login(ip):
+    now = time.time()
+    hist = [t for t in LOGIN_ATTEMPTS.get(ip, []) if now - t < 300]
+    hist.append(now)
+    LOGIN_ATTEMPTS[ip] = hist
 
 
 def get_lan_ip():
@@ -98,9 +132,19 @@ class RequestHandler(BaseHTTPRequestHandler):
             return query_params["admin_token"][0]
         return ""
 
+    def _get_client_ip(self):
+        fwd = self.headers.get("X-Forwarded-For")
+        if fwd:
+            return fwd.split(",")[0].strip()
+        return self.client_address[0] if self.client_address else "unknown"
+
     def _is_admin(self, query_params=None):
         tok = self._get_admin_token(query_params)
-        return bool(tok and tok in ADMIN_TOKENS)
+        with ADMIN_LOCK:
+            if tok and ACTIVE_ADMIN["token"] and tok == ACTIVE_ADMIN["token"]:
+                ACTIVE_ADMIN["last_seen"] = time.time()
+                return True
+            return False
 
     # ------------------------------------------------------------------
     # GET
@@ -143,9 +187,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             token = qs.get("token", [""])[0]
 
             if role == "admin":
-                if token not in ADMIN_TOKENS:
-                    self._send_json({"error": "Не авторизован как администратор"}, status=401)
-                    return
+                with ADMIN_LOCK:
+                    if not token or token != ACTIVE_ADMIN["token"]:
+                        self._send_json({"error": "Не авторизован как администратор"}, status=401)
+                        return
+                    ACTIVE_ADMIN["sse_count"] += 1
+                    ACTIVE_ADMIN["last_seen"] = time.time()
                 pid = None
             else:
                 p = engine.get_player_by_token(token)
@@ -173,9 +220,18 @@ class RequestHandler(BaseHTTPRequestHandler):
                     except queue.Empty:
                         self.wfile.write(b": keepalive\n\n")
                         self.wfile.flush()
+                    if role == "admin":
+                        with ADMIN_LOCK:
+                            if token != ACTIVE_ADMIN["token"]:
+                                break
+                            ACTIVE_ADMIN["last_seen"] = time.time()
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                 pass
             finally:
+                if role == "admin":
+                    with ADMIN_LOCK:
+                        ACTIVE_ADMIN["sse_count"] = max(0, ACTIVE_ADMIN["sse_count"] - 1)
+                        ACTIVE_ADMIN["last_seen"] = time.time()
                 engine.unsubscribe(sub_id)
             return
 
@@ -272,14 +328,35 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": ok})
             return
 
-        # Admin Auth
+        # Admin Auth (эксклюзивная сессия одного администратора + защита от подбора PIN)
         if path == "/api/admin/auth":
-            pin = str(body.get("pin", "")).strip()
-            if pin != str(engine.admin_pin):
-                self._send_json({"ok": False, "error": "Неверный PIN-код администратора."}, status=403)
-                return
-            tok = uuid.uuid4().hex
-            ADMIN_TOKENS.add(tok)
+            client_ip = self._get_client_ip()
+            with ADMIN_LOCK:
+                if not _check_rate_limit(client_ip):
+                    self._send_json({
+                        "ok": False,
+                        "error": "Слишком много неверных попыток входа. Попробуйте через 5 минут.",
+                    }, status=429)
+                    return
+
+                pin = str(body.get("pin", "")).strip()
+                if pin != str(engine.admin_pin):
+                    _record_failed_login(client_ip)
+                    self._send_json({"ok": False, "error": "Неверный PIN-код администратора."}, status=403)
+                    return
+
+                existing_tok = (body.get("existing_token") or self._get_admin_token() or "").strip()
+                if _is_admin_slot_busy() and existing_tok != ACTIVE_ADMIN["token"]:
+                    self._send_json({
+                        "ok": False,
+                        "error": "Панель администратора уже занята другим устройством. Одновременно может войти только один администратор.",
+                    }, status=409)
+                    return
+
+                tok = existing_tok if (existing_tok and existing_tok == ACTIVE_ADMIN["token"]) else uuid.uuid4().hex
+                ACTIVE_ADMIN["token"] = tok
+                ACTIVE_ADMIN["last_seen"] = time.time()
+
             port = self.server.server_address[1]
             self._send_json({
                 "ok": True,
@@ -294,6 +371,24 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path.startswith("/api/admin/"):
             if not self._is_admin(qs):
                 self._send_json({"ok": False, "error": "Нет прав администратора."}, status=401)
+                return
+
+            if path == "/api/admin/logout":
+                with ADMIN_LOCK:
+                    ACTIVE_ADMIN["token"] = None
+                    ACTIVE_ADMIN["sse_count"] = 0
+                    ACTIVE_ADMIN["last_seen"] = 0.0
+                self._send_json({"ok": True, "message": "Сессия администратора завершена."})
+                return
+
+            if path == "/api/admin/change-pin":
+                new_pin = str(body.get("new_pin", "")).strip()
+                if len(new_pin) < 4 or len(new_pin) > 32:
+                    self._send_json({"ok": False, "error": "PIN должен содержать от 4 до 32 символов."}, status=400)
+                    return
+                with ADMIN_LOCK:
+                    engine.admin_pin = new_pin
+                self._send_json({"ok": True, "message": "PIN-код администратора обновлён."})
                 return
 
             if path == "/api/admin/start":
