@@ -17,7 +17,7 @@
     mode: "join", // "join" | "student" | "admin"
     studentToken: localStorage.getItem("pm_student_token") || "",
     studentRoom: localStorage.getItem("pm_student_room") || "",
-    adminToken: sessionStorage.getItem("pm_admin_token") || "",
+    adminToken: localStorage.getItem("pm_admin_token") || "",
     sse: null,
     state: null,
     info: null,
@@ -127,11 +127,14 @@
     if (path.startsWith("/join/")) {
       const code = decodeURIComponent(path.slice(6)).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
       if (code) $("inp-room").value = code;
+      setJoinMode("student");
     } else if (path === "/admin") {
-      activateLandingTab("admin");
+      setJoinMode("admin");
+    } else {
+      setJoinMode("student");
     }
 
-    // Auto-resume Admin if session token valid
+    // Auto-resume Admin if saved token valid
     if (path === "/admin" && App.adminToken) {
       const chk = await api("/api/admin/state");
       if (chk.ok) {
@@ -139,7 +142,7 @@
         return;
       } else {
         App.adminToken = "";
-        sessionStorage.removeItem("pm_admin_token");
+        localStorage.removeItem("pm_admin_token");
       }
     }
 
@@ -162,15 +165,15 @@
     switchView("join");
   }
 
-  function activateLandingTab(tab) {
-    const isAdmin = tab === "admin";
-    $("tab-student-btn").classList.toggle("active", !isAdmin);
-    $("tab-admin-btn").classList.toggle("active", isAdmin);
+  function setJoinMode(mode) {
+    const isAdmin = mode === "admin";
     $("form-student-join").classList.toggle("hidden", isAdmin);
     $("form-admin-auth").classList.toggle("hidden", !isAdmin);
+    const heading = $("join-heading-text");
+    if (heading) {
+      heading.textContent = isAdmin ? "🛡️ Вход администратора" : "🎓 Вход для студента";
+    }
   }
-  $("tab-student-btn").addEventListener("click", () => activateLandingTab("student"));
-  $("tab-admin-btn").addEventListener("click", () => activateLandingTab("admin"));
 
   // Student Join Submit
   $("form-student-join").addEventListener("submit", async (e) => {
@@ -201,7 +204,10 @@
     e.preventDefault();
     $("admin-auth-error").classList.add("hidden");
     const pin = $("inp-pin").value.trim();
-    const res = await api("/api/admin/auth", { method: "POST", body: { pin } });
+    const res = await api("/api/admin/auth", {
+      method: "POST",
+      body: { pin, existing_token: App.adminToken },
+    });
     if (!res.ok || !res.data.ok) {
       $("admin-auth-error").textContent = res.data.error || "Неверный PIN-код.";
       $("admin-auth-error").classList.remove("hidden");
@@ -210,7 +216,7 @@
     App.adminToken = res.data.admin_token;
     App.lanIp = res.data.lan_ip || App.lanIp;
     App.port = res.data.port || App.port;
-    sessionStorage.setItem("pm_admin_token", App.adminToken);
+    localStorage.setItem("pm_admin_token", App.adminToken);
     history.replaceState(null, "", "/admin");
     enterAdmin(res.data.state);
   });
@@ -984,12 +990,17 @@
     if (App.state) renderAdmin(App.state);
   });
 
-  $("btn-adm-logout").addEventListener("click", () => {
-    sessionStorage.removeItem("pm_admin_token");
+  $("btn-adm-logout").addEventListener("click", async () => {
+    if (App.adminToken) {
+      await api("/api/admin/logout", { method: "POST" }).catch(() => {});
+    }
+    localStorage.removeItem("pm_admin_token");
     App.adminToken = "";
     if (App.sse) App.sse.close();
-    history.replaceState(null, "", "/");
+    setJoinMode("admin");
+    history.replaceState(null, "", "/admin");
     switchView("join");
+    showToast("Вы вышли из панели администратора.", "info");
   });
 
   $("form-adm-announce").addEventListener("submit", async (e) => {
@@ -1470,6 +1481,19 @@
     };
     const res = await adminAct("update_settings", { settings });
     if (res.ok) showToast("Настройки игры и античита сохранены!", "success");
+  });
+
+  $("form-adm-changepin").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const inp = $("inp-new-pin");
+    const new_pin = inp.value.trim();
+    const res = await api("/api/admin/change-pin", { method: "POST", body: { new_pin } });
+    if (res.ok && res.data.ok) {
+      inp.value = "";
+      showToast("🔐 PIN-код администратора успешно изменён!", "success");
+    } else {
+      showToast(res.data.error || "Ошибка смены PIN", "danger");
+    }
   });
 
   // Boot!

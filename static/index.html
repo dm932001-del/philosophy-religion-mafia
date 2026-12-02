@@ -39,9 +39,8 @@
       </div>
 
       <div class="glass-card join-card">
-        <div class="card-tabs">
-          <button id="tab-student-btn" class="tab-btn active" type="button">🎓 Вход для студента</button>
-          <button id="tab-admin-btn" class="tab-btn" type="button">🛡️ Панель преподавателя</button>
+        <div id="join-card-heading" class="card-head" style="justify-content:center; margin-bottom:18px;">
+          <h3 id="join-heading-text" style="font-size:1.12rem;">🎓 Вход для студента</h3>
         </div>
 
         <!-- Student Join Form -->
@@ -70,14 +69,17 @@
           <button type="submit" class="btn btn-gold btn-lg w-full">Войти в Совет →</button>
         </form>
 
-        <!-- Admin Auth Form -->
+        <!-- Admin Auth Form (видна ТОЛЬКО по прямой ссылке /admin) -->
         <form id="form-admin-auth" class="form-stack hidden">
           <div class="field">
-            <label for="inp-pin">PIN-код преподавателя (по умолчанию: 2026)</label>
+            <label for="inp-pin">Секретный PIN-код преподавателя</label>
             <input id="inp-pin" type="password" placeholder="Введите PIN-код" autocomplete="off" required />
           </div>
+          <div class="muted small">
+            🔒 Одновременно в панели может находиться только <strong>один</strong> администратор.
+          </div>
           <div id="admin-auth-error" class="error-box hidden"></div>
-          <button type="submit" class="btn btn-crimson btn-lg w-full">Открыть панель администратора</button>
+          <button type="submit" class="btn btn-crimson btn-lg w-full">Войти в панель администратора</button>
         </form>
       </div>
 
@@ -163,6 +165,7 @@
     <header class="topbar admin-topbar">
       <div class="topbar-left">
         <span class="brand-mini">🛡️ Панель администратора</span>
+        <span class="badge badge-emerald" title="Одновременно активен только один ведущий">🔒 1 админ</span>
         <span id="adm-phase-badge" class="badge badge-gold">Лобби</span>
         <span id="adm-round-badge" class="badge badge-muted">Раунд 0</span>
       </div>
@@ -476,6 +479,17 @@
             <button type="submit" class="btn btn-gold btn-lg">💾 Применить настройки</button>
           </div>
         </form>
+
+        <div class="glass-card mt-16">
+          <div class="card-head"><h3>🔐 Безопасность: смена PIN-кода администратора</h3></div>
+          <form id="form-adm-changepin" class="announce-form" style="max-width:520px;">
+            <input id="inp-new-pin" type="password" placeholder="Новый PIN-код (от 4 символов)" minlength="4" maxlength="32" required />
+            <button type="submit" class="btn btn-crimson btn-sm">Сменить PIN</button>
+          </form>
+          <p class="muted small" style="margin:8px 0 0;">
+            Меняет PIN на текущий запуск сервера. Чтобы закрепить новый PIN навсегда после перезапуска, задайте переменную <code>ADMIN_PIN</code> в настройках Render.
+          </p>
+        </div>
       </div>
     </div>
   </section>
